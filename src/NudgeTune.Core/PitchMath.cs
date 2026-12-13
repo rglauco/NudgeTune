@@ -22,6 +22,9 @@ public static class PitchMath
     /// <summary>Diapason della registrazione equivalente a una correzione: quello che, portato a <paramref name="referenceHz"/>, dà esattamente quei cent.</summary>
     public static double SourceHzFor(double cents, double referenceHz) => referenceHz / RatioFromCents(cents);
 
+    /// <summary>Quanti cent valgono <paramref name="hz"/> Hz sul La di riferimento (1 Hz su 440 ≈ 3,93 cent): il passo "grosso" in Hz.</summary>
+    public static double CentsForHz(double referenceHz, double hz = 1.0) => 1200.0 * Math.Log2((referenceHz + hz) / referenceHz);
+
     /// <summary>Arrotonda a un passo di 0,1 cent.</summary>
     public static double SnapCents(double cents) => Math.Round(cents, 1, MidpointRounding.AwayFromZero);
 

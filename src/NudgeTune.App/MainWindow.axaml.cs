@@ -44,6 +44,10 @@ public partial class MainWindow : Window
         RefHz.ValueChanged += (_, _) => OnPitchEdited(save: false);
         Pre415.Click += (_, _) => ApplyPreset(415); Pre430.Click += (_, _) => ApplyPreset(430); Pre392.Click += (_, _) => ApplyPreset(392);
         PreZero.Click += (_, _) => { bypassBackup = double.NaN; CorrBox.Value = 0; };
+        CoarseDown.Click += (_, _) => NudgeCorrection(-CoarseStep); CoarseUp.Click += (_, _) => NudgeCorrection(CoarseStep);
+        FineDown.Click += (_, _) => NudgeCorrection(-1); FineUp.Click += (_, _) => NudgeCorrection(1);
+        PreHzBtn.Click += (_, _) => ApplyPreset((double)(PreHz.Value ?? 420m));
+        PlApplyAll.Click += async (_, _) => await ApplyCorrectionToPlaylist();
         TempoSlider.PropertyChanged += (_, e) => { if (e.Property == Slider.ValueProperty) OnTempoSliderChanged(); };
         TempoReset.Click += (_, _) => TempoSlider.Value = 100;
         ModeVari.IsCheckedChanged += (_, _) => OnModeChanged();
@@ -89,10 +93,18 @@ public partial class MainWindow : Window
 
     string RepeatText() => playlist.Repeat switch
     {
-        RepeatMode.All => L.T("↻ Ripeti: tutti", "↻ Repeat: all"),
-        RepeatMode.One => L.T("↻ Ripeti: uno", "↻ Repeat: one"),
-        _ => L.T("↻ Ripeti: no", "↻ Repeat: off"),
+        RepeatMode.All => L.T("Ripeti: tutti", "Repeat: all"),
+        RepeatMode.One => L.T("Ripeti: uno", "Repeat: one"),
+        _ => L.T("Ripeti: no", "Repeat: off"),
     };
+
+    /// <summary>Il pulsante "ripeti" è solo un'icona: lo stato si legge dal disegno (spento = attenuato, uno = con la cifra 1) e dal suggerimento.</summary>
+    void UpdateRepeatButton()
+    {
+        if (this.TryFindResource(playlist.Repeat == RepeatMode.One ? "IconRepeatOne" : "IconRepeat", ActualThemeVariant, out var g) && g is Avalonia.Media.Geometry geo) RepeatIcon.Data = geo;
+        RepeatIcon.Opacity = playlist.Repeat == RepeatMode.Off ? 0.45 : 1.0;
+        ToolTip.SetTip(PlRepeat, RepeatText() + L.T(" (clic per cambiare)", " (click to change)"));
+    }
 
     /// <summary>Testi fissi dell'interfaccia nella lingua scelta (vedi <see cref="L"/>).</summary>
     void ApplyLanguage()
@@ -114,6 +126,9 @@ public partial class MainWindow : Window
         foreach (var (b, hz) in new[] { (Pre415, 415), (Pre430, 430), (Pre392, 392) })
             ToolTip.SetTip(b, L.T($"Registrazione con La = {hz} Hz: porta al tuo La", $"Recording tuned A = {hz} Hz: bring it to your A4"));
         ToolTip.SetTip(PreZero, L.T("Nessuna correzione", "No correction"));
+        PreHzLabel.Text = L.T("La del file (Hz)", "File's A (Hz)"); PreHzBtn.Content = L.T("Imposta", "Set");
+        ToolTip.SetTip(PreHzBtn, L.T("Per qualsiasi diapason storico (es. 420): imposta la correzione che porta quel La al tuo", "For any historical pitch (e.g. 420): sets the correction that brings that A to yours"));
+        ToolTip.SetTip(PlApplyAll, L.T("Imposta la correzione attuale su tutti i brani della playlist (modalità e velocità di ciascuno restano)", "Set the current correction on every track in the playlist (each track keeps its own mode and speed)"));
         EstBtn.Content = L.T("Stima automatica", "Auto-detect"); EstUse.Content = L.T("Usa", "Use");
         SpeedLabel.Text = L.T("Velocità", "Speed");
         ModeVari.Content = L.T("Varispeed (qualità massima)", "Varispeed (best quality)");
@@ -123,12 +138,12 @@ public partial class MainWindow : Window
         HintText.Text = L.T(
             "↑/↓ ±1 cent · Shift+↑/↓ ±0,1 cent · Ctrl+↑/↓ ±1 semitono · Backspace = originale (alterna) · Spazio = play/pausa · ←/→ ±5 s · A/B/L loop · PagSu/PagGiù brano prec./succ. · −/+ velocità ±5 % (Shift 1 %) · 0 = 100 %",
             "↑/↓ ±1 cent · Shift+↑/↓ ±0.1 cent · Ctrl+↑/↓ ±1 semitone · Backspace = original (toggle) · Space = play/pause · ←/→ ±5 s · A/B/L loop · PgUp/PgDn prev/next track · −/+ speed ±5 % (Shift 1 %) · 0 = 100 %");
-        PlAddFiles.Content = L.T("＋ File…", "＋ Files…"); PlAddFolder.Content = L.T("＋ Cartella…", "＋ Folder…");
+        ToolTip.SetTip(PlAddFiles, L.T("Aggiungi file…", "Add files…")); ToolTip.SetTip(PlAddFolder, L.T("Aggiungi cartella (anche sottocartelle)…", "Add folder (including subfolders)…"));
         ToolTip.SetTip(PlUp, L.T("Sposta su", "Move up")); ToolTip.SetTip(PlDown, L.T("Sposta giù", "Move down"));
-        PlRemove.Content = L.T("Rimuovi", "Remove"); PlClear.Content = L.T("Svuota", "Clear");
+        ToolTip.SetTip(PlRemove, L.T("Rimuovi il brano selezionato", "Remove the selected track")); ToolTip.SetTip(PlClear, L.T("Svuota la playlist", "Clear the playlist"));
         ToolTip.SetTip(PlPrev, L.T("Precedente (PagSu)", "Previous (PgUp)")); ToolTip.SetTip(PlNext, L.T("Successivo (PagGiù)", "Next (PgDn)"));
-        PlShuffle.Content = L.T("🔀 Casuale", "🔀 Shuffle"); PlRepeat.Content = RepeatText();
-        PlSave.Content = L.T("Salva…", "Save…"); PlLoad.Content = L.T("Carica…", "Load…");
+        ToolTip.SetTip(PlShuffle, L.T("Ordine casuale", "Shuffle")); UpdateRepeatButton();
+        ToolTip.SetTip(PlSave, L.T("Salva playlist con le correzioni…", "Save playlist with corrections…")); ToolTip.SetTip(PlLoad, L.T("Carica playlist…", "Load playlist…"));
     }
 
     // ---------- file ----------
@@ -259,7 +274,7 @@ public partial class MainWindow : Window
     void CycleRepeat()
     {
         playlist.Repeat = playlist.Repeat switch { RepeatMode.Off => RepeatMode.All, RepeatMode.All => RepeatMode.One, _ => RepeatMode.Off };
-        PlRepeat.Content = RepeatText();
+        UpdateRepeatButton();
     }
 
     void RefreshPlaylist(int? select = null)
@@ -286,7 +301,22 @@ public partial class MainWindow : Window
     {
         var f = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         { Title = L.T("Salva playlist", "Save playlist"), DefaultExtension = "m3u", SuggestedFileName = "playlist.m3u", FileTypeChoices = [new FilePickerFileType("Playlist M3U") { Patterns = ["*.m3u", "*.m3u8"] }] });
-        if (f?.TryGetLocalPath() is { } path) playlist.SaveM3u(path);
+        if (f?.TryGetLocalPath() is not { } path) return;
+        var cur = playlist.Current >= 0 ? playlist.Items[playlist.Current] : null;
+        var live = new TrackSettings(Cents, ModeKeep.IsChecked == true ? "keep" : "vari", Math.Round(TempoSlider.Value));   // il brano in ascolto: valori attuali
+        int withSettings = 0; double refHz = Ref;
+        try
+        {
+            await Task.Run(() => playlist.SaveM3u(path, p =>
+            {
+                var s = p == cur && double.IsNaN(bypassBackup) ? live : profiles.SettingsFor(p, refHz);
+                if (s is { IsEmpty: false }) withSettings++;
+                return s;
+            }));
+            StatusText.Text = L.T($"Playlist salvata: {playlist.Count} brani, {withSettings} con correzione.", $"Playlist saved: {playlist.Count} tracks, {withSettings} with a correction.")
+                + (withSettings < playlist.Count ? L.T(" Gli altri ereditano la correzione del brano precedente: usa «Correzione a tutti» per fissarla.", " The rest inherit the previous track's correction: use “Correction to all” to fix it.") : "");
+        }
+        catch (Exception ex) { StatusText.Text = L.T("Salvataggio non riuscito: ", "Save failed: ") + ex.Message; }
     }
 
     async Task LoadPlaylistDialog()
@@ -294,8 +324,21 @@ public partial class MainWindow : Window
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         { Title = L.T("Carica playlist", "Load playlist"), AllowMultiple = false, FileTypeFilter = [new FilePickerFileType("Playlist M3U") { Patterns = ["*.m3u", "*.m3u8"] }] });
         if (files.Count == 0 || files[0].TryGetLocalPath() is not { } path) return;
+        List<PlaylistEntry> entries;
+        try { entries = await Task.Run(() => Playlist.LoadM3uEntries(path)); }
+        catch (Exception ex) { StatusText.Text = L.T("Caricamento non riuscito: ", "Load failed: ") + ex.Message; return; }
+        int n = await Task.Run(() => profiles.Import(entries));   // le correzioni del file diventano quelle di ciascun brano
         playlist.Clear();
-        AddPaths(Playlist.LoadM3u(path), playFirstIfIdle: true);
+        AddPaths(entries.Select(e => e.Path).ToList(), playFirstIfIdle: true);
+        StatusText.Text = L.T($"Playlist caricata: {entries.Count} brani, {n} con correzione.", $"Playlist loaded: {entries.Count} tracks, {n} with a correction.");
+    }
+
+    async Task ApplyCorrectionToPlaylist()
+    {
+        if (playlist.Count == 0) { StatusText.Text = L.T("La playlist è vuota.", "The playlist is empty."); return; }
+        double c = Cents; var paths = playlist.Items.ToList();
+        int n = await Task.Run(() => profiles.ApplyCorrection(paths, c));
+        StatusText.Text = L.T($"Correzione {c:+0.0;−0.0;0.0} cent impostata su {n} brani.", $"Correction {c:+0.0;−0.0;0.0} cents set on {n} tracks.");
     }
 
     static string AutoPlaylistPath => FileProfileStore.DefaultPath("playlist.m3u");
@@ -321,6 +364,14 @@ public partial class MainWindow : Window
         updating = true;
         CorrBox.Value = (decimal)(prof?.Cents(Ref) ?? carry);
         updating = false;
+        if (prof?.Mode is { } m)   // modalità e velocità memorizzate per questo brano; altrimenti restano quelle in uso
+        {
+            updating = true;
+            if (m == "keep") { ModeKeep.IsChecked = true; TempoSlider.Value = Math.Clamp(prof.SpeedPercent ?? 100, TempoSlider.Minimum, TempoSlider.Maximum); }
+            else { ModeVari.IsChecked = true; TempoSlider.Value = 100; }
+            updating = false;
+        }
+        lastSavedSpeed = Math.Round(TempoSlider.Value);
         engine.SetMode(ModeKeep.IsChecked == true ? PitchMode.KeepTempo : PitchMode.Varispeed);
         engine.SetPitch(SrcEquivalent, Ref);
         engine.SetTempo(ModeKeep.IsChecked == true ? TempoSlider.Value / 100.0 : 1.0);
@@ -355,6 +406,14 @@ public partial class MainWindow : Window
         if (save && profileKey != null && double.IsNaN(bypassBackup)) profiles.Set(profileKey, Cents, currentPath);   // in bypass non si memorizza
     }
 
+    /// <summary>Modalità e velocità si ricordano per brano, come la correzione (e finiscono nel file playlist).</summary>
+    void SaveTrackMode()
+    {
+        if (updating || profileKey == null || !double.IsNaN(bypassBackup)) return;
+        bool keep = ModeKeep.IsChecked == true;
+        profiles.Put(profileKey, new TrackSettings(Cents, keep ? "keep" : "vari", keep ? Math.Round(TempoSlider.Value) : 100), currentPath);
+    }
+
     void OnModeChanged()
     {
         bool keep = ModeKeep.IsChecked == true;
@@ -363,6 +422,7 @@ public partial class MainWindow : Window
         if (!keep) { TempoSlider.Value = 100; engine.SetTempo(1.0); }   // varispeed puro: la velocità è sempre quella originale
         else engine.SetTempo(TempoSlider.Value / 100.0);
         UpdatePitchLabels();
+        SaveTrackMode();
     }
 
     void OnTempoSliderChanged()
@@ -371,7 +431,9 @@ public partial class MainWindow : Window
         TempoValue.Text = $"{pct:0} %";
         if (!updating) engine.SetTempo(pct / 100.0);
         UpdatePitchLabels();
+        if (!updating && pct != lastSavedSpeed) { lastSavedSpeed = pct; SaveTrackMode(); }
     }
+    double lastSavedSpeed = 100;
 
     /// <summary>Tasti −/+/0: cambiano la velocità; se si è in varispeed puro passano (una volta) a Rubber Band.</summary>
     void NudgeTempo(double deltaPercent, bool reset = false)
@@ -382,10 +444,17 @@ public partial class MainWindow : Window
 
     void UpdatePitchLabels()
     {
+        ToolTip.SetTip(CoarseDown, L.T($"Più grave di 1 Hz sul tuo La (≈ {CoarseStep:0.0} cent); tieni premuto per ripetere", $"Lower by 1 Hz at your A4 (≈ {CoarseStep:0.0} cents); hold to repeat"));
+        ToolTip.SetTip(CoarseUp, L.T($"Più acuto di 1 Hz sul tuo La (≈ {CoarseStep:0.0} cent); tieni premuto per ripetere", $"Higher by 1 Hz at your A4 (≈ {CoarseStep:0.0} cents); hold to repeat"));
+        ToolTip.SetTip(FineDown, L.T("Più grave di 1 cent; tieni premuto per ripetere", "Lower by 1 cent; hold to repeat"));
+        ToolTip.SetTip(FineUp, L.T("Più acuto di 1 cent; tieni premuto per ripetere", "Higher by 1 cent; hold to repeat"));
         double tempo = (PitchMath.RatioFromCents(Cents) - 1.0) * 100.0;
         CentsText.Text = string.Format(L.Culture, L.T("= file con La {0:0.0} Hz → {1:0.0} Hz", "= file tuned A {0:0.0} Hz → {1:0.0} Hz"), SrcEquivalent, Ref);
         TempoText.Text = ModeKeep.IsChecked == true ? L.T("tempo libero", "free speed") : string.Format(L.Culture, "tempo {0:+0.00;−0.00;0.00} %", tempo);
     }
+
+    /// <summary>Passo "grosso": 1 Hz sul La dello strumento, espresso in cent (≈ 3,9 a 440).</summary>
+    double CoarseStep => PitchMath.SnapCents(PitchMath.CentsForHz(Ref));
 
     void NudgeCorrection(double deltaCents)
     {

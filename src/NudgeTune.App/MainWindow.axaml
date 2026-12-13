@@ -4,6 +4,29 @@
         x:Class="NudgeTune.App.MainWindow"
         Title="NudgeTune" Width="1280" Height="720" MinWidth="1120" MinHeight="480"
         DragDrop.AllowDrop="True">
+  <Window.Resources>
+    <StreamGeometry x:Key="IconFilePlus">M14,2H6A2,2 0 0,0 4,4V20A2,2 0 0,0 6,22H13.81C13.28,21.09 13,20.05 13,19A6,6 0 0,1 19,13C19.34,13 19.67,13.04 20,13.09V8L14,2M13,9V3.5L18.5,9H13M23,18V20H20V23H18V20H15V18H18V15H20V18H23Z</StreamGeometry>
+    <StreamGeometry x:Key="IconFolderPlus">M13,19C13,19.34 13.04,19.67 13.09,20H4C2.89,20 2,19.1 2,18V6C2,4.89 2.89,4 4,4H10L12,6H20C21.1,6 22,6.89 22,8V13.81C21.39,13.46 20.72,13.22 20,13.09V8H4V18H13.09C13.04,18.33 13,18.66 13,19M20,18V15H18V18H15V20H18V23H20V20H23V18H20Z</StreamGeometry>
+    <StreamGeometry x:Key="IconArrowUp">M13,20H11V8L5.5,13.5L4.08,12.08L12,4.16L19.92,12.08L18.5,13.5L13,8V20Z</StreamGeometry>
+    <StreamGeometry x:Key="IconArrowDown">M11,4H13V16L18.5,10.5L19.92,11.92L12,19.84L4.08,11.92L5.5,10.5L11,16V4Z</StreamGeometry>
+    <StreamGeometry x:Key="IconClose">M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z</StreamGeometry>
+    <StreamGeometry x:Key="IconTrash">M6,19A2,2 0 0,0 8,21H16A2,2 0 0,0 18,19V7H6V19M19,4H15.5L14.5,3H9.5L8.5,4H5V6H19V4Z</StreamGeometry>
+    <StreamGeometry x:Key="IconApplyAll">M14,10H3V12H14V10M14,6H3V8H14V6M3,16H10V14H3V16M21.5,11.5L23,13L16,20L11.5,15.5L13,14L16,17L21.5,11.5Z</StreamGeometry>
+    <StreamGeometry x:Key="IconPrev">M6,18V6H8V18H6M9.5,12L18,6V18L9.5,12Z</StreamGeometry>
+    <StreamGeometry x:Key="IconNext">M16,18H18V6H16M6,18L14.5,12L6,6V18Z</StreamGeometry>
+    <StreamGeometry x:Key="IconShuffle">M17,3L22.25,7.5L17,12L22.25,16.5L17,21V18H13.75L10,13.92L6.25,18H2V16H5.25L9.5,11.5L5.25,7H2V5H6.25L10,9.08L13.75,5H17V3Z</StreamGeometry>
+    <StreamGeometry x:Key="IconRepeat">M17,17H7V14L3,18L7,22V19H19V13H17M7,7H17V10L21,6L17,2V5H5V11H7V7Z</StreamGeometry>
+    <StreamGeometry x:Key="IconRepeatOne">M13,15V9H12L10,10V11H11.5V15M17,17H7V14L3,18L7,22V19H19V13H17M7,7H17V10L21,6L17,2V5H5V11H7V7Z</StreamGeometry>
+    <StreamGeometry x:Key="IconSave">M15,9H5V5H15M12,19A3,3 0 0,1 9,16A3,3 0 0,1 12,13A3,3 0 0,1 15,16A3,3 0 0,1 12,19M17,3H5C3.89,3 3,3.9 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V7L17,3Z</StreamGeometry>
+    <StreamGeometry x:Key="IconLoad">M19,20H4C2.89,20 2,19.1 2,18V6C2,4.89 2.89,4 4,4H10L12,6H19A2,2 0 0,1 21,8H21L4,8V18L6.14,10H23.21L20.93,18.5C20.7,19.37 19.92,20 19,20Z</StreamGeometry>
+  </Window.Resources>
+  <Window.Styles>
+    <Style Selector="WrapPanel.plbar > Button, WrapPanel.plbar > ToggleButton">
+      <Setter Property="Padding" Value="8,6" />
+      <Setter Property="MinWidth" Value="38" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+    </Style>
+  </Window.Styles>
   <Grid x:Name="RootGrid">
   <Grid.ColumnDefinitions>
     <ColumnDefinition Width="*" MinWidth="780" />
@@ -56,10 +79,22 @@
           <TextBlock x:Name="SrcLabel" Text="Correzione (cent)" Opacity="0.7" />
           <NumericUpDown x:Name="CorrBox" Minimum="-1200" Maximum="1200" Increment="0.1" FormatString="+0.0;-0.0;0.0" Value="0" Width="150" />
           <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,4,0,0">
+            <RepeatButton x:Name="CoarseDown" Content="−1 Hz" Focusable="False" Padding="8,3" />
+            <RepeatButton x:Name="CoarseUp" Content="+1 Hz" Focusable="False" Padding="8,3" />
+            <Border Width="10" />
+            <RepeatButton x:Name="FineDown" Content="−1 cent" Focusable="False" Padding="8,3" />
+            <RepeatButton x:Name="FineUp" Content="+1 cent" Focusable="False" Padding="8,3" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,4,0,0">
             <Button x:Name="Pre415" Content="415" Focusable="False" Padding="8,2" />
             <Button x:Name="Pre430" Content="430" Focusable="False" Padding="8,2" />
             <Button x:Name="Pre392" Content="392" Focusable="False" Padding="8,2" />
             <Button x:Name="PreZero" Content="0" Focusable="False" Padding="10,2" />
+          </StackPanel>
+          <TextBlock x:Name="PreHzLabel" Text="La del file (Hz)" Opacity="0.7" Margin="0,6,0,0" />
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <NumericUpDown x:Name="PreHz" Minimum="380" Maximum="480" Increment="0.1" FormatString="0.0" Value="420" Width="150" />
+            <Button x:Name="PreHzBtn" Content="Imposta" Focusable="False" Padding="8,3" VerticalAlignment="Center" />
           </StackPanel>
           <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,4,0,0">
             <Button x:Name="EstBtn" Content="Stima automatica" Focusable="False" Padding="8,3" />
@@ -98,21 +133,22 @@
     <Grid RowDefinitions="Auto,*,Auto,Auto" Margin="8" RowSpacing="6">
       <TextBlock x:Name="PlTitle" Text="Playlist" FontWeight="SemiBold" FontSize="15" />
       <ListBox x:Name="PlList" Grid.Row="1" FontSize="13" />
-      <WrapPanel Grid.Row="2">
-        <Button x:Name="PlAddFiles" Content="＋ File…" Focusable="False" Margin="0,0,4,4" />
-        <Button x:Name="PlAddFolder" Content="＋ Cartella…" Focusable="False" Margin="0,0,4,4" />
-        <Button x:Name="PlUp" Content="▲" Focusable="False" Margin="0,0,4,4" ToolTip.Tip="Sposta su" />
-        <Button x:Name="PlDown" Content="▼" Focusable="False" Margin="0,0,4,4" ToolTip.Tip="Sposta giù" />
-        <Button x:Name="PlRemove" Content="Rimuovi" Focusable="False" Margin="0,0,4,4" />
-        <Button x:Name="PlClear" Content="Svuota" Focusable="False" Margin="0,0,4,4" />
+      <WrapPanel Grid.Row="2" Classes="plbar">
+        <Button x:Name="PlAddFiles" Focusable="False" Margin="0,0,4,4"><PathIcon Data="{StaticResource IconFilePlus}" Width="16" Height="16" /></Button>
+        <Button x:Name="PlAddFolder" Focusable="False" Margin="0,0,4,4"><PathIcon Data="{StaticResource IconFolderPlus}" Width="16" Height="16" /></Button>
+        <Button x:Name="PlUp" Focusable="False" Margin="0,0,4,4"><PathIcon Data="{StaticResource IconArrowUp}" Width="16" Height="16" /></Button>
+        <Button x:Name="PlDown" Focusable="False" Margin="0,0,4,4"><PathIcon Data="{StaticResource IconArrowDown}" Width="16" Height="16" /></Button>
+        <Button x:Name="PlRemove" Focusable="False" Margin="0,0,4,4"><PathIcon Data="{StaticResource IconClose}" Width="16" Height="16" /></Button>
+        <Button x:Name="PlClear" Focusable="False" Margin="0,0,4,4"><PathIcon Data="{StaticResource IconTrash}" Width="16" Height="16" /></Button>
+        <Button x:Name="PlApplyAll" Focusable="False" Margin="0,0,4,4"><PathIcon Data="{StaticResource IconApplyAll}" Width="16" Height="16" /></Button>
       </WrapPanel>
-      <WrapPanel Grid.Row="3">
-        <Button x:Name="PlPrev" Content="⏮" Focusable="False" Margin="0,0,4,4" ToolTip.Tip="Precedente (PagSu)" />
-        <Button x:Name="PlNext" Content="⏭" Focusable="False" Margin="0,0,4,4" ToolTip.Tip="Successivo (PagGiù)" />
-        <ToggleButton x:Name="PlShuffle" Content="🔀 Casuale" Focusable="False" Margin="0,0,4,4" />
-        <Button x:Name="PlRepeat" Content="↻ Ripeti: no" Focusable="False" Margin="0,0,4,4" />
-        <Button x:Name="PlSave" Content="Salva…" Focusable="False" Margin="0,0,4,4" />
-        <Button x:Name="PlLoad" Content="Carica…" Focusable="False" Margin="0,0,4,4" />
+      <WrapPanel Grid.Row="3" Classes="plbar">
+        <Button x:Name="PlPrev" Focusable="False" Margin="0,0,4,4"><PathIcon Data="{StaticResource IconPrev}" Width="16" Height="16" /></Button>
+        <Button x:Name="PlNext" Focusable="False" Margin="0,0,4,4"><PathIcon Data="{StaticResource IconNext}" Width="16" Height="16" /></Button>
+        <ToggleButton x:Name="PlShuffle" Focusable="False" Margin="0,0,4,4"><PathIcon Data="{StaticResource IconShuffle}" Width="16" Height="16" /></ToggleButton>
+        <Button x:Name="PlRepeat" Focusable="False" Margin="0,0,4,4"><PathIcon x:Name="RepeatIcon" Data="{StaticResource IconRepeat}" Width="16" Height="16" /></Button>
+        <Button x:Name="PlSave" Focusable="False" Margin="0,0,4,4"><PathIcon Data="{StaticResource IconSave}" Width="16" Height="16" /></Button>
+        <Button x:Name="PlLoad" Focusable="False" Margin="0,0,4,4"><PathIcon Data="{StaticResource IconLoad}" Width="16" Height="16" /></Button>
       </WrapPanel>
     </Grid>
   </Border>

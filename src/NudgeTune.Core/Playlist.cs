@@ -129,12 +129,14 @@ public sealed class Playlist
 
     // ---------- m3u ----------
 
-    public void SaveM3u(string path)
+    /// <param name="settingsFor">Se dato, per ogni brano scrive (prima del percorso) una riga "#NUDGETUNE:…" con le sue impostazioni.</param>
+    public void SaveM3u(string path, Func<string, TrackSettings?>? settingsFor = null)
     {
         var dir = Path.GetDirectoryName(Path.GetFullPath(path))!;
         var sb = new StringBuilder("#EXTM3U\n");
         foreach (var it in items)
         {
+            if (settingsFor?.Invoke(it) is { IsEmpty: false } st) sb.Append(st.ToLine()).Append('\n');
             var rel = Path.GetRelativePath(dir, it);
             sb.Append(rel.StartsWith("..") || Path.IsPathRooted(rel) ? it : rel).Append('\n');
         }
@@ -145,17 +147,23 @@ public sealed class Playlist
     }
 
     /// <summary>Legge un .m3u/.m3u8: percorsi relativi risolti rispetto alla cartella del file; i brani mancanti sono scartati.</summary>
-    public static List<string> LoadM3u(string path)
+    public static List<string> LoadM3u(string path) => LoadM3uEntries(path).Select(e => e.Path).ToList();
+
+    /// <summary>Come <see cref="LoadM3u"/>, ma con le impostazioni per brano ("#NUDGETUNE:…") se presenti. I vecchi .m3u senza quelle righe si leggono come sempre.</summary>
+    public static List<PlaylistEntry> LoadM3uEntries(string path)
     {
         var dir = Path.GetDirectoryName(Path.GetFullPath(path))!;
-        var list = new List<string>();
+        var list = new List<PlaylistEntry>();
+        TrackSettings? pending = null;
         foreach (var raw in File.ReadAllLines(path, Encoding.UTF8))
         {
             var line = raw.Trim();
-            if (line.Length == 0 || line.StartsWith('#')) continue;
+            if (line.Length == 0) continue;
+            if (line.StartsWith('#')) { if (TrackSettings.TryParse(line) is { } t) pending = t; continue; }
+            var settings = pending; pending = null;   // vale solo per il brano che segue subito (anche se poi manca su disco)
             if (!OperatingSystem.IsWindows()) line = line.Replace('\\', '/');
             var full = Path.IsPathRooted(line) ? line : Path.GetFullPath(Path.Combine(dir, line));
-            if (File.Exists(full)) list.Add(full);
+            if (File.Exists(full)) list.Add(new PlaylistEntry(full, settings));
         }
         return list;
     }

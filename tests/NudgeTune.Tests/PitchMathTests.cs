@@ -16,4 +16,6 @@ public class PitchMathTests
     [Fact] public void Baroque_415_is_about_plus_101_cents() => Assert.Equal(101.3, PitchMath.Cents(415, 440), 1);
     [Fact] public void Positive_cents_means_faster() => Assert.True(PitchMath.RatioFromCents(10) > 1);
     [Fact] public void SnapCents_rounds_to_tenth() => Assert.Equal(-7.8, PitchMath.SnapCents(-7.8499999));
+    [Fact] public void One_hz_at_440_is_about_3_9_cents() { Assert.Equal(3.93, PitchMath.CentsForHz(440), 2); Assert.Equal(3.9, PitchMath.SnapCents(PitchMath.CentsForHz(440))); }
+    [Fact] public void One_hz_is_fewer_cents_at_a_higher_reference() => Assert.True(PitchMath.CentsForHz(466) < PitchMath.CentsForHz(415));
 }

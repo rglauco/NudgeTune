@@ -28,7 +28,7 @@ sudo apt install libmpv2 ffmpeg      # Debian/Ubuntu; other distros: package "mp
 
 ## Use
 
-Drag files or folders onto the window. Set the **correction** (cents, + = higher): ↑/↓ ±1 cent, Shift+↑/↓ ±0.1 cent, Ctrl+↑/↓ ±1 semitone. "My A4" is only used by auto-detect and the presets. The playlist on the right can be resized. `Space` play/pause, `←`/`→` ±5 s, `Backspace` original pitch, `A`/`B`/`L` loop. Language: `NUDGETUNE_LANG=en` or `it`.
+Drag files or folders onto the window. Set the **correction** (cents, + = higher): ↑/↓ ±1 cent, Shift+↑/↓ ±0.1 cent, Ctrl+↑/↓ ±1 semitone. The buttons under the field do the same by mouse: ±1 Hz (coarse, ≈3.9 cents at A = 440) and ±1 cent (fine), repeating while held. "My A4" is only used by auto-detect and the presets. The playlist on the right can be resized. For a historical pitch (e.g. A = 420) type it in "File's A (Hz)" and press Set; "Correction to all" copies the current correction to every track. "Save…" writes a standard `.m3u` that also stores each track's correction, mode and speed (as `#NUDGETUNE:` comment lines other players ignore); "Load…" restores them, so a saved concert opens ready to play. `Space` play/pause, `←`/`→` ±5 s, `Backspace` original pitch, `A`/`B`/`L` loop. Language: `NUDGETUNE_LANG=en` or `it`.
 
 ## Build from source
 
