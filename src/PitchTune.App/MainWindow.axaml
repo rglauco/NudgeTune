@@ -5,7 +5,7 @@
         Title="PitchTune" Width="1280" Height="720" MinWidth="980" MinHeight="480"
         DragDrop.AllowDrop="True">
   <Grid ColumnDefinitions="*,320">
-  <Grid Grid.Column="0" RowDefinitions="*,Auto,Auto,Auto" Margin="0">
+  <Grid Grid.Column="0" RowDefinitions="*,Auto,Auto,Auto,Auto" Margin="0">
     <!-- Video / segnaposto -->
     <Grid Grid.Row="0" Background="#101010">
       <local:MpvVideoControl x:Name="Video" />
@@ -23,8 +23,17 @@
       <TextBlock x:Name="DurText" Grid.Column="2" Text="0:00" VerticalAlignment="Center" Width="52" TextAlignment="Right" />
     </Grid>
 
+    <!-- Loop A–B -->
+    <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="4" Margin="12,2,12,0">
+      <TextBlock Text="Loop" VerticalAlignment="Center" Opacity="0.6" Margin="0,0,4,0" />
+      <Button x:Name="LoopABtn" Content="A" Focusable="False" ToolTip.Tip="Imposta l'inizio del loop (tasto A)" />
+      <Button x:Name="LoopBBtn" Content="B" Focusable="False" ToolTip.Tip="Imposta la fine del loop (tasto B)" />
+      <Button x:Name="LoopClearBtn" Content="✕" Focusable="False" ToolTip.Tip="Annulla il loop (tasto L)" />
+      <TextBlock x:Name="LoopText" VerticalAlignment="Center" Margin="6,0,0,0" Opacity="0.8" />
+    </StackPanel>
+
     <!-- Trasporto, volume, dispositivo -->
-    <Grid Grid.Row="2" ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto,160,Auto,220" Margin="12,4" >
+    <Grid Grid.Row="3" ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto,140,Auto,190" Margin="12,4" >
       <Button x:Name="OpenBtn" Content="Apri…" ToolTip.Tip="Apre uno o più file sostituendo la playlist" Focusable="False" Margin="0,0,8,0" />
       <Button x:Name="BackBtn" Grid.Column="1" Content="−5 s" Focusable="False" Margin="0,0,4,0" />
       <Button x:Name="PlayBtn" Grid.Column="2" Content="▶ Play" Focusable="False" Width="84" HorizontalContentAlignment="Center" Margin="0,0,4,0" />
@@ -36,11 +45,16 @@
     </Grid>
 
     <!-- Diapason -->
-    <Border Grid.Row="3" Padding="12" Background="#1b1b1b" BorderBrush="#333" BorderThickness="0,1,0,0">
-      <Grid ColumnDefinitions="Auto,Auto,Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="20" RowSpacing="6">
+    <Border Grid.Row="4" Padding="12" Background="#1b1b1b" BorderBrush="#333" BorderThickness="0,1,0,0">
+      <Grid ColumnDefinitions="Auto,Auto,Auto,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="20" RowSpacing="6">
         <StackPanel Spacing="2">
           <TextBlock Text="Diapason registrazione (Hz)" Opacity="0.7" />
           <NumericUpDown x:Name="SrcHz" Minimum="380" Maximum="480" Increment="0.1" FormatString="0.0" Value="440" Width="170" />
+          <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,4,0,0">
+            <Button x:Name="EstBtn" Content="Stima automatica" Focusable="False" Padding="8,3" />
+            <Button x:Name="EstUse" Content="Usa" Focusable="False" Padding="8,3" IsVisible="False" />
+          </StackPanel>
+          <TextBlock x:Name="EstText" FontSize="12" Opacity="0.8" TextWrapping="Wrap" MaxWidth="280" />
         </StackPanel>
         <StackPanel Grid.Column="1" Spacing="2">
           <TextBlock Text="Diapason mio strumento (Hz)" Opacity="0.7" />
@@ -59,9 +73,11 @@
           </StackPanel>
           <RadioButton x:Name="ModeVari" GroupName="mode" IsChecked="True" Focusable="False" Content="Varispeed (qualità massima)" />
           <RadioButton x:Name="ModeKeep" GroupName="mode" Focusable="False" Content="Rubber Band (velocità libera)" />
+          <Button x:Name="ExportBtn" Content="Esporta copia corretta…" Focusable="False" HorizontalAlignment="Right" Margin="0,6,0,0" ToolTip.Tip="Salva una copia del brano con il diapason (e la velocità) impostati" />
         </StackPanel>
         <TextBlock Grid.Row="1" Grid.ColumnSpan="4" Opacity="0.5" FontSize="12" TextWrapping="Wrap"
-                   Text="↑/↓ ±1 Hz · Shift+↑/↓ ±0,1 Hz (diapason registrazione) · Backspace = originale (alterna) · Spazio = play/pausa · ←/→ ±5 s · PagSu/PagGiù brano prec./succ. · −/+ velocità ±5 % (Shift ±1 %) · 0 = 100 %" />
+                   Text="↑/↓ ±1 Hz · Shift+↑/↓ ±0,1 Hz (diapason registrazione) · Backspace = originale (alterna) · Spazio = play/pausa · ←/→ ±5 s · A/B/L loop · PagSu/PagGiù brano prec./succ. · −/+ velocità ±5 % (Shift ±1 %) · 0 = 100 %" />
+        <TextBlock x:Name="StatusText" Grid.Row="2" Grid.ColumnSpan="4" FontSize="12" Foreground="#9ad" TextWrapping="Wrap" />
       </Grid>
     </Border>
   </Grid>

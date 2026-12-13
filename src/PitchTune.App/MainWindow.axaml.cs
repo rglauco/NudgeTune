@@ -5,6 +5,7 @@ using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using PitchTune.Core;
+using PitchTune.Core.Analysis;
 using PitchTune.Core.Mpv;
 
 namespace PitchTune.App;
@@ -18,6 +19,8 @@ public partial class MainWindow : Window
     readonly FileProfileStore profiles = new(FileProfileStore.DefaultPath());
     readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(100) };
     readonly Playlist playlist = new();
+    PitchEstimate? estimate;
+    bool busy;   // esportazione o analisi in corso
     bool advancing;   // true finché non è partito il brano successivo (evita doppi avanzamenti a fine brano)
     string? profileKey, currentPath;
     bool seeking, updating;
@@ -46,6 +49,12 @@ public partial class MainWindow : Window
         AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
         AddHandler(DragDrop.DropEvent, OnDrop);
 
+        LoopABtn.Click += (_, _) => SetLoopPoint(a: true);
+        LoopBBtn.Click += (_, _) => SetLoopPoint(a: false);
+        LoopClearBtn.Click += (_, _) => ClearLoop();
+        ExportBtn.Click += async (_, _) => await ExportCurrent();
+        EstBtn.Click += async (_, _) => await EstimateAsync();
+        EstUse.Click += (_, _) => { if (estimate != null) SrcHz.Value = (decimal)Math.Clamp(PitchMath.Snap(estimate.A4Hz), 380, 480); };
         PlAddFiles.Click += async (_, _) => await AddFilesDialog();
         PlAddFolder.Click += async (_, _) => await AddFolderDialog();
         PlUp.Click += (_, _) => MoveSelected(-1);
@@ -95,6 +104,74 @@ public partial class MainWindow : Window
     {
         var paths = e.DataTransfer.TryGetFiles()?.Select(f => f.TryGetLocalPath()).OfType<string>().ToList();
         if (paths is { Count: > 0 }) AddPaths(paths, playFirstIfIdle: true);   // si accoda; parte da solo solo se non sta suonando nulla
+    }
+
+    // ---------- loop A–B ----------
+    void SetLoopPoint(bool a)
+    {
+        if (currentPath == null) return;
+        try { if (a) engine.SetLoopA(engine.Position); else engine.SetLoopB(engine.Position); } catch (MpvException) { }
+    }
+
+    void ClearLoop() { try { engine.ClearLoop(); } catch (MpvException) { } LoopText.Text = ""; }
+
+    void UpdateLoopText()
+    {
+        var a = engine.LoopA; var b = engine.LoopB;
+        LoopText.Text = a == null && b == null ? "" : $"{(a != null ? "A " + Fmt(a.Value) : "A –")}  {(b != null ? "B " + Fmt(b.Value) : "B –")}";
+    }
+
+    // ---------- esporta ----------
+    async Task ExportCurrent()
+    {
+        if (currentPath == null || busy) return;
+        if (Exporter.FindFfmpeg() == null)
+        {
+            StatusText.Text = "Per esportare serve ffmpeg: copia ffmpeg" + (OperatingSystem.IsWindows() ? ".exe" : "") + " nella cartella del programma o installalo.";
+            return;
+        }
+        var opts = new ExportOptions(Src, Dst, ModeKeep.IsChecked == true ? PitchMode.KeepTempo : PitchMode.Varispeed, TempoSlider.Value / 100.0);
+        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "Esporta con il diapason corretto",
+            SuggestedFileName = Exporter.SuggestedName(currentPath, opts),
+            FileTypeChoices = Exporter.OutputExtensions.Select(e => new FilePickerFileType(e.ToUpperInvariant()) { Patterns = ["*." + e] }).ToList(),
+            ShowOverwritePrompt = true,
+        });
+        if (file?.TryGetLocalPath() is not { } outPath) return;
+        busy = true; ExportBtn.IsEnabled = EstBtn.IsEnabled = false;
+        try
+        {
+            StatusText.Text = "Esporto… 0 %";
+            await Exporter.ExportAsync(currentPath, outPath, opts, new Progress<double>(p => StatusText.Text = $"Esporto… {p * 100:0} %"));
+            StatusText.Text = $"Esportato: {outPath}";
+        }
+        catch (Exception ex) { StatusText.Text = "Esportazione non riuscita: " + ex.Message; }
+        finally { busy = false; ExportBtn.IsEnabled = EstBtn.IsEnabled = true; }
+    }
+
+    // ---------- stima del diapason ----------
+    async Task EstimateAsync()
+    {
+        if (currentPath == null) { StatusText.Text = "Apri prima un file da analizzare."; return; }
+        if (busy) return;
+        busy = true; ExportBtn.IsEnabled = EstBtn.IsEnabled = false; EstUse.IsVisible = false; estimate = null; EstText.Text = "";
+        try
+        {
+            var path = currentPath;
+            StatusText.Text = "Analisi… 0 %";
+            var samples = await AudioDecoder.DecodeMonoAsync(path, 22050, 600, new Progress<double>(p => StatusText.Text = $"Analisi… {p * 50:0} %"));
+            var est = await Task.Run(() => PitchEstimator.Estimate(samples, 22050, new Progress<double>(p => Dispatcher.UIThread.Post(() => StatusText.Text = $"Analisi… {50 + p * 50:0} %"))));
+            if (path != currentPath) return;   // nel frattempo è partito un altro brano
+            estimate = est;
+            EstText.Text = est.IsReliable
+                ? string.Format(It, "Stimato: {0:0.0} Hz ({1:+0.0;−0.0;0.0} cent da 440) · affidabilità {2:0} %", est.A4Hz, est.DeviationCents, est.Confidence * 100)
+                : string.Format(It, "Stima poco affidabile ({0:0.0} Hz, {1:0} %): pochi suoni intonati o strumento non temperato.", est.A4Hz, est.Confidence * 100);
+            EstUse.IsVisible = est.IsReliable;
+            StatusText.Text = "";
+        }
+        catch (Exception ex) { StatusText.Text = "Analisi non riuscita: " + ex.Message; }
+        finally { busy = false; ExportBtn.IsEnabled = EstBtn.IsEnabled = true; }
     }
 
     // ---------- playlist ----------
@@ -184,6 +261,7 @@ public partial class MainWindow : Window
     {
         // mpv con vo=libmpv deve avere già il contesto di rendering quando carica il file, altrimenti scarta il video
         await Task.WhenAny(Video.ContextReady, Task.Delay(3000));
+        estimate = null; EstText.Text = ""; EstUse.IsVisible = false; LoopText.Text = "";
         bool hadPrevious = currentPath != null;
         currentPath = path;
         try { profileKey = FileProfileStore.KeyFor(path); } catch { profileKey = null; }
@@ -208,6 +286,7 @@ public partial class MainWindow : Window
     void OnFileLoaded()
     {
         advancing = false;
+        try { engine.ClearLoop(); } catch (MpvException) { }   // il loop vale per il brano in corso
         bool hasVideo = engine.Get("vid") is { } v && v != "no" && engine.Get("video-format") != null;
         PlaceholderBg.IsVisible = Placeholder.IsVisible = !hasVideo;   // il controllo GL resta sempre attivo: mpv (vo=libmpv) aspetta il suo contesto
     }
@@ -289,6 +368,9 @@ public partial class MainWindow : Window
             case Key.OemMinus or Key.Subtract: NudgeTempo(shift ? -1 : -5); break;
             case Key.D0 or Key.NumPad0: NudgeTempo(0, reset: true); break;
             case Key.Space: TogglePlay(); break;
+            case Key.A: SetLoopPoint(a: true); break;
+            case Key.B: SetLoopPoint(a: false); break;
+            case Key.L: ClearLoop(); break;
             case Key.PageDown: GoNext(); break;
             case Key.PageUp: GoPrevious(); break;
             case Key.Enter when e.Source is ListBoxItem && PlList.SelectedIndex >= 0: PlayIndex(PlList.SelectedIndex); break;
@@ -305,6 +387,7 @@ public partial class MainWindow : Window
         double pos = engine.Position, dur = engine.Duration;
         PosText.Text = Fmt(pos); DurText.Text = Fmt(dur);
         if (currentPath != null) PlayBtn.Content = engine.Paused || engine.Get("eof-reached") == "yes" ? "▶ Play" : "⏸ Pausa";   // sempre coerente con lo stato reale
+        if (currentPath != null) UpdateLoopText();
         if (!advancing && playlist.Current >= 0 && engine.Get("eof-reached") == "yes")   // keep-open: a fine brano mpv resta fermo sull'ultimo istante
         {
             int n = playlist.MoveNext(auto: true);

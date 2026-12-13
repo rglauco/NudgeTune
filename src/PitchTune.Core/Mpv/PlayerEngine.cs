@@ -90,7 +90,7 @@ public sealed class PlayerEngine : IDisposable
 
     public void Open(string path)
     {
-        if (!Stretching) { primed = true; Set("speed", PrimingOffset.ToString("R", Inv)); currentRatio = PrimingOffset; }
+        if (!Stretching && !ExactOffline) { primed = true; Set("speed", PrimingOffset.ToString("R", Inv)); currentRatio = PrimingOffset; }
         else { primed = false; ApplyPitch(); }
         Cmd("loadfile", path, "replace");
         Paused = false;
@@ -103,6 +103,14 @@ public sealed class PlayerEngine : IDisposable
     public double Duration => GetD("duration") ?? 0;
     public double Volume { get => GetD("volume") ?? 100; set => Set("volume", Math.Clamp(value, 0, 130).ToString(Inv)); }
     public void Stop() => Cmd("stop");
+
+    // ---- loop A–B ----
+    public double? LoopA => Num("ab-loop-a");
+    public double? LoopB => Num("ab-loop-b");
+    double? Num(string prop) => double.TryParse(Get(prop), NumberStyles.Float, Inv, out var d) ? d : null;
+    public void SetLoopA(double? seconds) => Set("ab-loop-a", seconds?.ToString("R", Inv) ?? "no");
+    public void SetLoopB(double? seconds) => Set("ab-loop-b", seconds?.ToString("R", Inv) ?? "no");
+    public void ClearLoop() { SetLoopA(null); SetLoopB(null); }
 
     // ---- dispositivi audio ----
     public IReadOnlyList<AudioDevice> AudioDevices()
@@ -126,9 +134,13 @@ public sealed class PlayerEngine : IDisposable
     /// </summary>
     const double UnityGuard = 1.00002;
 
+    /// <summary>Rendering fuori linea (esportazione/analisi): rapporto esatto, senza gli accorgimenti anti-click della riproduzione dal vivo.</summary>
+    public bool ExactOffline { get; init; }
+
     double VarispeedRatio()
     {
         double r = PitchMath.Ratio(SourceHz, TargetHz);
+        if (ExactOffline) return r;
         return Math.Abs(r - 1.0) < 0.00002 ? UnityGuard : r;
     }
 
