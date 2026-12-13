@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/logo.png" alt="NudgeTune" width="420"></p>
+
 # NudgeTune
 
 Play audio and video files with a **fine pitch correction (0.1 Hz steps)**, in real time.
