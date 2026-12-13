@@ -12,9 +12,18 @@ public class FileProfileStoreTests : IDisposable
     public void Roundtrip_persists_across_instances()
     {
         var p = Path.Combine(dir, "p.json");
-        new FileProfileStore(p).Set("abc", 442.3, "/x/y.mp3");
-        Assert.Equal(442.3, new FileProfileStore(p).Get("abc")!.SourceHz);
+        new FileProfileStore(p).Set("abc", -7.9, "/x/y.mp3");
+        Assert.Equal(-7.9, new FileProfileStore(p).Get("abc")!.Cents(440));
         Assert.Null(new FileProfileStore(p).Get("nope"));
+    }
+
+    [Fact]
+    public void Legacy_source_hz_profile_converts_to_cents()
+    {
+        var p = Path.Combine(dir, "old.json");
+        File.WriteAllText(p, "{\"k\":{\"SourceHz\":442.0,\"LastPath\":\"/a.mp3\",\"LastUsed\":null}}");
+        Assert.Equal(-7.85, new FileProfileStore(p).Get("k")!.Cents(440), 2);   // 442 → 440
+        Assert.Equal(0.0, new FileProfileStore(p).Get("k")!.Cents(442.0), 9);   // il riferimento attuale conta
     }
 
     [Fact]

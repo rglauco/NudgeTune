@@ -3,9 +3,18 @@ using System.Text.Json;
 
 namespace NudgeTune.Core;
 
-public sealed record FileProfile(double SourceHz, string? LastPath = null, DateTime? LastUsed = null);
+/// <summary>
+/// Correzione memorizzata per un file. <see cref="CorrectionCents"/> è il formato attuale; <see cref="SourceHz"/> è quello delle
+/// versioni precedenti (diapason della registrazione) e si converte con <see cref="Cents"/>.
+/// </summary>
+public sealed record FileProfile(double? CorrectionCents = null, double? SourceHz = null, string? LastPath = null, DateTime? LastUsed = null)
+{
+    /// <summary>Correzione in cent (positiva = più acuto); un profilo vecchio si converte rispetto al diapason di riferimento dello strumento.</summary>
+    public double Cents(double referenceHz) =>
+        CorrectionCents ?? (SourceHz is > 0 ? PitchMath.Cents(SourceHz.Value, referenceHz) : 0.0);
+}
 
-/// <summary>Diapason sorgente per file. La chiave è un'impronta del contenuto (non il percorso): sopravvive a spostamenti e rinomine.</summary>
+/// <summary>Correzione di intonazione per file. La chiave è un'impronta del contenuto (non il percorso): sopravvive a spostamenti e rinomine.</summary>
 public sealed class FileProfileStore
 {
     readonly string path;
@@ -44,9 +53,9 @@ public sealed class FileProfileStore
 
     public FileProfile? Get(string key) => map.TryGetValue(key, out var p) ? p : null;
 
-    public void Set(string key, double sourceHz, string? lastPath = null)
+    public void Set(string key, double correctionCents, string? lastPath = null)
     {
-        map[key] = new FileProfile(sourceHz, lastPath, DateTime.UtcNow);
+        map[key] = new FileProfile(CorrectionCents: correctionCents, LastPath: lastPath, LastUsed: DateTime.UtcNow);
         Save();
     }
 

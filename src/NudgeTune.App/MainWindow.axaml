@@ -2,9 +2,14 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="using:NudgeTune.App"
         x:Class="NudgeTune.App.MainWindow"
-        Title="NudgeTune" Width="1280" Height="720" MinWidth="980" MinHeight="480"
+        Title="NudgeTune" Width="1280" Height="720" MinWidth="1120" MinHeight="480"
         DragDrop.AllowDrop="True">
-  <Grid ColumnDefinitions="*,320">
+  <Grid x:Name="RootGrid">
+  <Grid.ColumnDefinitions>
+    <ColumnDefinition Width="*" MinWidth="780" />
+    <ColumnDefinition Width="Auto" />
+    <ColumnDefinition Width="320" MinWidth="200" MaxWidth="700" />
+  </Grid.ColumnDefinitions>
   <Grid Grid.Column="0" RowDefinitions="*,Auto,Auto,Auto,Auto" Margin="0">
     <!-- Video / segnaposto -->
     <Grid Grid.Row="0" Background="#101010">
@@ -46,10 +51,16 @@
 
     <!-- Diapason -->
     <Border Grid.Row="4" Padding="12" Background="#1b1b1b" BorderBrush="#333" BorderThickness="0,1,0,0">
-      <Grid ColumnDefinitions="Auto,Auto,Auto,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="20" RowSpacing="6">
+      <Grid ColumnDefinitions="Auto,Auto,*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="20" RowSpacing="6">
         <StackPanel Spacing="2">
-          <TextBlock x:Name="SrcLabel" Text="Diapason registrazione (Hz)" Opacity="0.7" />
-          <NumericUpDown x:Name="SrcHz" Minimum="380" Maximum="480" Increment="0.1" FormatString="0.0" Value="440" Width="170" />
+          <TextBlock x:Name="SrcLabel" Text="Correzione (cent)" Opacity="0.7" />
+          <NumericUpDown x:Name="CorrBox" Minimum="-1200" Maximum="1200" Increment="0.1" FormatString="+0.0;-0.0;0.0" Value="0" Width="150" />
+          <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,4,0,0">
+            <Button x:Name="Pre415" Content="415" Focusable="False" Padding="8,2" />
+            <Button x:Name="Pre430" Content="430" Focusable="False" Padding="8,2" />
+            <Button x:Name="Pre392" Content="392" Focusable="False" Padding="8,2" />
+            <Button x:Name="PreZero" Content="0" Focusable="False" Padding="10,2" />
+          </StackPanel>
           <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,4,0,0">
             <Button x:Name="EstBtn" Content="Stima automatica" Focusable="False" Padding="8,3" />
             <Button x:Name="EstUse" Content="Usa" Focusable="False" Padding="8,3" IsVisible="False" />
@@ -57,14 +68,12 @@
           <TextBlock x:Name="EstText" FontSize="12" Opacity="0.8" TextWrapping="Wrap" MaxWidth="280" />
         </StackPanel>
         <StackPanel Grid.Column="1" Spacing="2">
-          <TextBlock x:Name="DstLabel" Text="Diapason mio strumento (Hz)" Opacity="0.7" />
-          <NumericUpDown x:Name="DstHz" Minimum="380" Maximum="480" Increment="0.1" FormatString="0.0" Value="440" Width="170" />
+          <TextBlock x:Name="DstLabel" Text="Il mio La (Hz)" Opacity="0.7" />
+          <NumericUpDown x:Name="RefHz" Minimum="380" Maximum="480" Increment="0.1" FormatString="0.0" Value="440" Width="150" />
+          <TextBlock x:Name="CentsText" FontSize="13" FontWeight="SemiBold" Text="" TextWrapping="Wrap" MaxWidth="260" Margin="0,2,0,0" />
+          <TextBlock x:Name="TempoText" FontSize="12" Opacity="0.75" Text="tempo 0,00 %" TextWrapping="Wrap" MaxWidth="260" />
         </StackPanel>
-        <StackPanel Grid.Column="2" Spacing="2" VerticalAlignment="Center">
-          <TextBlock x:Name="CentsText" FontSize="22" FontWeight="SemiBold" Text="0,00 cent" />
-          <TextBlock x:Name="TempoText" Opacity="0.75" Text="tempo 0,00 %" />
-        </StackPanel>
-        <StackPanel Grid.Column="3" Spacing="4" HorizontalAlignment="Right" Width="360">
+        <StackPanel Grid.Column="3" Spacing="4" Width="360">
           <StackPanel Orientation="Horizontal" Spacing="8">
             <TextBlock x:Name="SpeedLabel" Text="Velocità" VerticalAlignment="Center" Opacity="0.7" />
             <Slider x:Name="TempoSlider" Minimum="25" Maximum="200" Value="100" Width="150" Focusable="False" />
@@ -76,14 +85,16 @@
           <Button x:Name="ExportBtn" Content="Esporta copia corretta…" Focusable="False" HorizontalAlignment="Right" Margin="0,6,0,0" ToolTip.Tip="Salva una copia del brano con il diapason (e la velocità) impostati" />
         </StackPanel>
         <TextBlock x:Name="HintText" Grid.Row="1" Grid.ColumnSpan="4" Opacity="0.5" FontSize="12" TextWrapping="Wrap"
-                   Text="↑/↓ ±1 Hz · Shift+↑/↓ ±0,1 Hz (diapason registrazione) · Backspace = originale (alterna) · Spazio = play/pausa · ←/→ ±5 s · A/B/L loop · PagSu/PagGiù brano prec./succ. · −/+ velocità ±5 % (Shift ±1 %) · 0 = 100 %" />
+                   Text="↑/↓ ±1 cent · Shift+↑/↓ ±0,1 cent · Ctrl+↑/↓ ±1 semitono · Backspace = originale (alterna) · Spazio = play/pausa · ←/→ ±5 s · A/B/L loop · PagSu/PagGiù brano prec./succ. · −/+ velocità ±5 % (Shift ±1 %) · 0 = 100 %" />
         <TextBlock x:Name="StatusText" Grid.Row="2" Grid.ColumnSpan="4" FontSize="12" Foreground="#9ad" TextWrapping="Wrap" />
       </Grid>
     </Border>
   </Grid>
 
+  <GridSplitter Grid.Column="1" Width="5" Background="#333" ResizeDirection="Columns" Focusable="False" />
+
   <!-- Playlist -->
-  <Border Grid.Column="1" Background="#171717" BorderBrush="#333" BorderThickness="1,0,0,0">
+  <Border Grid.Column="2" Background="#171717" BorderBrush="#333" BorderThickness="1,0,0,0">
     <Grid RowDefinitions="Auto,*,Auto,Auto" Margin="8" RowSpacing="6">
       <TextBlock x:Name="PlTitle" Text="Playlist" FontWeight="SemiBold" FontSize="15" />
       <ListBox x:Name="PlList" Grid.Row="1" FontSize="13" />

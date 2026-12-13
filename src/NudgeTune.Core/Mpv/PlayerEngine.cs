@@ -69,7 +69,12 @@ public sealed class PlayerEngine : IDisposable
             switch ((EventId)ev.EventId)
             {
                 case EventId.Shutdown: return;
-                case EventId.FileLoaded: FileLoaded?.Invoke(); break;
+                case EventId.FileLoaded:
+                    // Rete di sicurezza: l'intonazione non deve dipendere solo da audio-reconfig (che con certe uscite audio o a certi
+                    // cambi brano può non arrivare dopo l'ultima impostazione: resterebbe la velocità di "priming", cioè nessuna correzione).
+                    // `primed` resta com'è: un audio-reconfig successivo riapplica comunque lo stesso valore.
+                    try { ApplyPitch(); } catch (MpvException) { }
+                    FileLoaded?.Invoke(); break;
                 case EventId.AudioReconfig:
                     if (primed) { primed = false; try { ApplyPitch(); } catch (MpvException) { } }
                     break;
@@ -90,7 +95,7 @@ public sealed class PlayerEngine : IDisposable
 
     public void Open(string path)
     {
-        if (!Stretching && !ExactOffline) { primed = true; Set("speed", PrimingOffset.ToString("R", Inv)); currentRatio = PrimingOffset; }
+        if (!Stretching && !ExactOffline) { Set("speed", PrimingOffset.ToString("R", Inv)); currentRatio = PrimingOffset; primed = true; }   // prima la velocità, poi il flag: un evento in ritardo non può consumare il flag e lasciare il priming
         else { primed = false; ApplyPitch(); }
         Cmd("loadfile", path, "replace");
         Paused = false;

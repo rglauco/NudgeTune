@@ -24,7 +24,7 @@ public partial class MainWindow : Window
     bool advancing;   // true finché non è partito il brano successivo (evita doppi avanzamenti a fine brano)
     string? profileKey, currentPath;
     bool seeking, updating;
-    double bypassBackup = double.NaN;   // valore di SrcHz prima di "Backspace = originale"
+    double bypassBackup = double.NaN;   // correzione (cent) prima di "Backspace = originale"
 
     public MainWindow()
     {
@@ -40,8 +40,10 @@ public partial class MainWindow : Window
         BackBtn.Click += (_, _) => engine.SeekRelative(-5);
         FwdBtn.Click += (_, _) => engine.SeekRelative(5);
         Vol.PropertyChanged += (_, e) => { if (e.Property == Slider.ValueProperty) engine.Volume = Vol.Value; };
-        SrcHz.ValueChanged += (_, _) => OnPitchEdited(save: true);
-        DstHz.ValueChanged += (_, _) => OnPitchEdited(save: false);
+        CorrBox.ValueChanged += (_, _) => OnPitchEdited(save: true);
+        RefHz.ValueChanged += (_, _) => OnPitchEdited(save: false);
+        Pre415.Click += (_, _) => ApplyPreset(415); Pre430.Click += (_, _) => ApplyPreset(430); Pre392.Click += (_, _) => ApplyPreset(392);
+        PreZero.Click += (_, _) => { bypassBackup = double.NaN; CorrBox.Value = 0; };
         TempoSlider.PropertyChanged += (_, e) => { if (e.Property == Slider.ValueProperty) OnTempoSliderChanged(); };
         TempoReset.Click += (_, _) => TempoSlider.Value = 100;
         ModeVari.IsCheckedChanged += (_, _) => OnModeChanged();
@@ -56,7 +58,7 @@ public partial class MainWindow : Window
         LoopClearBtn.Click += (_, _) => ClearLoop();
         ExportBtn.Click += async (_, _) => await ExportCurrent();
         EstBtn.Click += async (_, _) => await EstimateAsync();
-        EstUse.Click += (_, _) => { if (estimate != null) SrcHz.Value = (decimal)Math.Clamp(PitchMath.Snap(estimate.A4Hz), 380, 480); };
+        EstUse.Click += (_, _) => { if (estimate != null) { bypassBackup = double.NaN; CorrBox.Value = (decimal)Math.Clamp(PitchMath.SnapCents(PitchMath.Cents(estimate.A4Hz, Ref)), -1200, 1200); } };
         PlAddFiles.Click += async (_, _) => await AddFilesDialog();
         PlAddFolder.Click += async (_, _) => await AddFolderDialog();
         PlUp.Click += (_, _) => MoveSelected(-1);
@@ -104,8 +106,14 @@ public partial class MainWindow : Window
         ToolTip.SetTip(LoopABtn, L.T("Imposta l'inizio del loop (tasto A)", "Set loop start (key A)"));
         ToolTip.SetTip(LoopBBtn, L.T("Imposta la fine del loop (tasto B)", "Set loop end (key B)"));
         ToolTip.SetTip(LoopClearBtn, L.T("Annulla il loop (tasto L)", "Clear loop (key L)"));
-        SrcLabel.Text = L.T("Diapason registrazione (Hz)", "Recording pitch (A4, Hz)");
-        DstLabel.Text = L.T("Diapason mio strumento (Hz)", "My instrument pitch (A4, Hz)");
+        SrcLabel.Text = L.T("Correzione (cent)", "Correction (cents)");
+        var plusHint = L.T("+ = più acuto, − = più grave", "+ = higher pitch, − = lower pitch");
+        ToolTip.SetTip(CorrBox, plusHint); ToolTip.SetTip(SrcLabel, plusHint);
+        DstLabel.Text = L.T("Il mio La (Hz)", "My A4 (Hz)");
+        ToolTip.SetTip(RefHz, L.T("Il La del tuo strumento: serve alla stima automatica e ai preset, non cambia il suono", "Your instrument's A4: used by auto-detect and the presets, it does not change the sound"));
+        foreach (var (b, hz) in new[] { (Pre415, 415), (Pre430, 430), (Pre392, 392) })
+            ToolTip.SetTip(b, L.T($"Registrazione con La = {hz} Hz: porta al tuo La", $"Recording tuned A = {hz} Hz: bring it to your A4"));
+        ToolTip.SetTip(PreZero, L.T("Nessuna correzione", "No correction"));
         EstBtn.Content = L.T("Stima automatica", "Auto-detect"); EstUse.Content = L.T("Usa", "Use");
         SpeedLabel.Text = L.T("Velocità", "Speed");
         ModeVari.Content = L.T("Varispeed (qualità massima)", "Varispeed (best quality)");
@@ -113,8 +121,8 @@ public partial class MainWindow : Window
         ExportBtn.Content = L.T("Esporta copia corretta…", "Export corrected copy…");
         ToolTip.SetTip(ExportBtn, L.T("Salva una copia del brano con il diapason (e la velocità) impostati", "Save a copy of the track with the current pitch (and speed) applied"));
         HintText.Text = L.T(
-            "↑/↓ ±1 Hz · Shift+↑/↓ ±0,1 Hz (diapason registrazione) · Backspace = originale (alterna) · Spazio = play/pausa · ←/→ ±5 s · A/B/L loop · PagSu/PagGiù brano prec./succ. · −/+ velocità ±5 % (Shift 1 %) · 0 = 100 %",
-            "↑/↓ ±1 Hz · Shift+↑/↓ ±0.1 Hz (recording pitch) · Backspace = original (toggle) · Space = play/pause · ←/→ ±5 s · A/B/L loop · PgUp/PgDn prev/next track · −/+ speed ±5 % (Shift 1 %) · 0 = 100 %");
+            "↑/↓ ±1 cent · Shift+↑/↓ ±0,1 cent · Ctrl+↑/↓ ±1 semitono · Backspace = originale (alterna) · Spazio = play/pausa · ←/→ ±5 s · A/B/L loop · PagSu/PagGiù brano prec./succ. · −/+ velocità ±5 % (Shift 1 %) · 0 = 100 %",
+            "↑/↓ ±1 cent · Shift+↑/↓ ±0.1 cent · Ctrl+↑/↓ ±1 semitone · Backspace = original (toggle) · Space = play/pause · ←/→ ±5 s · A/B/L loop · PgUp/PgDn prev/next track · −/+ speed ±5 % (Shift 1 %) · 0 = 100 %");
         PlAddFiles.Content = L.T("＋ File…", "＋ Files…"); PlAddFolder.Content = L.T("＋ Cartella…", "＋ Folder…");
         ToolTip.SetTip(PlUp, L.T("Sposta su", "Move up")); ToolTip.SetTip(PlDown, L.T("Sposta giù", "Move down"));
         PlRemove.Content = L.T("Rimuovi", "Remove"); PlClear.Content = L.T("Svuota", "Clear");
@@ -170,7 +178,7 @@ public partial class MainWindow : Window
             StatusText.Text = L.T("Per esportare serve ffmpeg: copia ffmpeg", "Exporting needs ffmpeg: copy ffmpeg") + (OperatingSystem.IsWindows() ? ".exe" : "") + L.T(" nella cartella del programma o installalo.", " next to the program or install it.");
             return;
         }
-        var opts = new ExportOptions(Src, Dst, ModeKeep.IsChecked == true ? PitchMode.KeepTempo : PitchMode.Varispeed, TempoSlider.Value / 100.0);
+        var opts = new ExportOptions(SrcEquivalent, Ref, ModeKeep.IsChecked == true ? PitchMode.KeepTempo : PitchMode.Varispeed, TempoSlider.Value / 100.0);
         var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
             Title = L.T("Esporta con il diapason corretto", "Export with corrected pitch"),
@@ -306,15 +314,15 @@ public partial class MainWindow : Window
         currentPath = path;
         try { profileKey = FileProfileStore.KeyFor(path); } catch { profileKey = null; }
         var prof = profileKey == null ? null : profiles.Get(profileKey);
-        // file già visto: diapason ritrovato. File nuovo: si tiene il diapason del brano precedente (stesso concerto, stesso piano);
-        // se è il primo brano non c'è nessuna correzione (sorgente = strumento).
-        double carry = !double.IsNaN(bypassBackup) ? bypassBackup : hadPrevious ? Src : Dst;
+        // file già visto: correzione ritrovata. File nuovo: si tiene la correzione del brano precedente (stesso concerto, stesso piano);
+        // se è il primo brano non c'è nessuna correzione.
+        double carry = !double.IsNaN(bypassBackup) ? bypassBackup : hadPrevious ? Cents : 0.0;
         bypassBackup = double.NaN;
         updating = true;
-        SrcHz.Value = (decimal)(prof?.SourceHz ?? carry);
+        CorrBox.Value = (decimal)(prof?.Cents(Ref) ?? carry);
         updating = false;
         engine.SetMode(ModeKeep.IsChecked == true ? PitchMode.KeepTempo : PitchMode.Varispeed);
-        engine.SetPitch(Src, Dst);
+        engine.SetPitch(SrcEquivalent, Ref);
         engine.SetTempo(ModeKeep.IsChecked == true ? TempoSlider.Value / 100.0 : 1.0);
         engine.Open(path);
         TitleText.Text = Path.GetFileName(path);
@@ -332,15 +340,19 @@ public partial class MainWindow : Window
     }
 
     // ---------- diapason ----------
-    double Src => (double)(SrcHz.Value ?? 440m);
-    double Dst => (double)(DstHz.Value ?? 440m);
+    /// <summary>Correzione di intonazione in cent (positiva = più acuto): l'unico parametro che l'utente governa.</summary>
+    double Cents => (double)(CorrBox.Value ?? 0m);
+    /// <summary>Il La dello strumento: non cambia il suono, serve a stima, preset e visualizzazione in Hz.</summary>
+    double Ref => (double)(RefHz.Value ?? 440m);
+    /// <summary>Diapason della registrazione equivalente alla correzione (il motore lavora ancora con sorgente/riferimento).</summary>
+    double SrcEquivalent => PitchMath.SourceHzFor(Cents, Ref);
 
     void OnPitchEdited(bool save)
     {
         if (updating) return;
         UpdatePitchLabels();
-        engine.SetPitch(Src, Dst);
-        if (save && profileKey != null && double.IsNaN(bypassBackup)) profiles.Set(profileKey, Src, currentPath);   // in bypass non si memorizza
+        engine.SetPitch(SrcEquivalent, Ref);
+        if (save && profileKey != null && double.IsNaN(bypassBackup)) profiles.Set(profileKey, Cents, currentPath);   // in bypass non si memorizza
     }
 
     void OnModeChanged()
@@ -370,22 +382,29 @@ public partial class MainWindow : Window
 
     void UpdatePitchLabels()
     {
-        double cents = PitchMath.Cents(Src, Dst), tempo = PitchMath.TempoChangePercent(Src, Dst);
-        CentsText.Text = string.Format(L.Culture, "{0:+0.00;−0.00;0.00} ", cents) + L.T("cent", "cents");
+        double tempo = (PitchMath.RatioFromCents(Cents) - 1.0) * 100.0;
+        CentsText.Text = string.Format(L.Culture, L.T("= file con La {0:0.0} Hz → {1:0.0} Hz", "= file tuned A {0:0.0} Hz → {1:0.0} Hz"), SrcEquivalent, Ref);
         TempoText.Text = ModeKeep.IsChecked == true ? L.T("tempo libero", "free speed") : string.Format(L.Culture, "tempo {0:+0.00;−0.00;0.00} %", tempo);
     }
 
-    void NudgeSource(double deltaHz)
+    void NudgeCorrection(double deltaCents)
     {
-        var v = PitchMath.Snap(Src + deltaHz);
+        var v = PitchMath.SnapCents(Cents + deltaCents);
         bypassBackup = double.NaN;   // uscendo dal bypass il nuovo valore va salvato
-        SrcHz.Value = (decimal)Math.Clamp(v, 380, 480);
+        CorrBox.Value = (decimal)Math.Clamp(v, -1200, 1200);
+    }
+
+    /// <summary>Preset per repertori a diapason noto: porta un La a <paramref name="recordingHz"/> sul La dello strumento.</summary>
+    void ApplyPreset(double recordingHz)
+    {
+        bypassBackup = double.NaN;
+        CorrBox.Value = (decimal)Math.Clamp(PitchMath.SnapCents(PitchMath.Cents(recordingHz, Ref)), -1200, 1200);
     }
 
     void ToggleBypass()
     {
-        if (double.IsNaN(bypassBackup)) { bypassBackup = Src; SrcHz.Value = DstHz.Value; }   // audio originale, senza correzione
-        else { SrcHz.Value = (decimal)bypassBackup; bypassBackup = double.NaN; }
+        if (double.IsNaN(bypassBackup)) { bypassBackup = Cents; CorrBox.Value = 0; }   // audio originale, senza correzione
+        else { CorrBox.Value = (decimal)bypassBackup; bypassBackup = double.NaN; }
     }
 
     // ---------- trasporto / tasti ----------
@@ -396,13 +415,17 @@ public partial class MainWindow : Window
         if (e.Source is TextBox)   // si sta scrivendo in un campo: Invio/Esc restituiscono il focus alla finestra
         {
             if (e.Key is Key.Enter or Key.Escape) { Focus(); e.Handled = true; }
+            else if (e.Key == Key.Space) { TogglePlay(); e.Handled = true; }   // nei campi numerici lo spazio non serve a scrivere: resta play/pausa
             return;
         }
-        bool shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+        bool shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift), ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
+        // con il focus nella playlist le frecce scorrono i brani; Ctrl+frecce cambiano comunque la correzione
+        if (e.Key is Key.Up or Key.Down && !ctrl && e.Source is ListBox or ListBoxItem) return;
+        double step = ctrl ? 100 : shift ? 0.1 : 1.0;
         switch (e.Key)
         {
-            case Key.Up: NudgeSource(shift ? 0.1 : 1.0); break;
-            case Key.Down: NudgeSource(shift ? -0.1 : -1.0); break;
+            case Key.Up: NudgeCorrection(step); break;
+            case Key.Down: NudgeCorrection(-step); break;
             case Key.Back: ToggleBypass(); break;
             case Key.OemPlus or Key.Add: NudgeTempo(shift ? 1 : 5); break;
             case Key.OemMinus or Key.Subtract: NudgeTempo(shift ? -1 : -5); break;
@@ -465,9 +488,10 @@ public partial class MainWindow : Window
             foreach (var line in File.ReadAllLines(SettingsPath))
             {
                 var kv = line.Split('=', 2); if (kv.Length < 2) continue;
-                if (kv[0] == "target" && decimal.TryParse(kv[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var t)) DstHz.Value = t;
+                if (kv[0] is "reference" or "target" && decimal.TryParse(kv[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var t)) RefHz.Value = t;
                 if (kv[0] == "volume" && double.TryParse(kv[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var v)) Vol.Value = v;
                 if (kv[0] == "mode" && kv[1] == "keep") ModeKeep.IsChecked = true;
+                if (kv[0] == "playlistwidth" && double.TryParse(kv[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var w)) RootGrid.ColumnDefinitions[2].Width = new GridLength(Math.Clamp(w, 200, 700));
             }
         }
         catch { }
@@ -479,8 +503,9 @@ public partial class MainWindow : Window
         {
             Directory.CreateDirectory(Path.GetDirectoryName(SettingsPath)!);
             File.WriteAllLines(SettingsPath, [
-                FormattableString.Invariant($"target={DstHz.Value}"), FormattableString.Invariant($"volume={Vol.Value}"),
-                $"mode={(ModeKeep.IsChecked == true ? "keep" : "vari")}"]);
+                FormattableString.Invariant($"reference={RefHz.Value}"), FormattableString.Invariant($"volume={Vol.Value}"),
+                $"mode={(ModeKeep.IsChecked == true ? "keep" : "vari")}",
+                FormattableString.Invariant($"playlistwidth={RootGrid.ColumnDefinitions[2].ActualWidth:0}")]);
         }
         catch { }
     }
