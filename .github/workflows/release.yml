@@ -1,0 +1,28 @@
+name: Release
+
+# Push a tag such as v0.1.0 to publish self-contained zips for Linux and Windows.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 8.0.x }
+      - name: Publish
+        run: |
+          for rid in linux-x64 win-x64; do
+            dotnet publish src/NudgeTune.App -c Release -r $rid --self-contained -o out/NudgeTune-$rid
+            cp LICENSE THIRD-PARTY-NOTICES.md out/NudgeTune-$rid/
+            (cd out && zip -qr "NudgeTune-${GITHUB_REF_NAME}-$rid.zip" NudgeTune-$rid)
+          done
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" out/*.zip --title "NudgeTune $GITHUB_REF_NAME" --generate-notes

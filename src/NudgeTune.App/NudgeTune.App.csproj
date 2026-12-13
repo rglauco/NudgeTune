@@ -7,7 +7,12 @@
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <BuiltInComInteropSupport>false</BuiltInComInteropSupport>
     <AssemblyName>NudgeTune</AssemblyName>
+    <!-- Icona: Assets/icon.ico (exe di Windows) e Assets/icon.png (finestra, Linux). Se mancano, si compila lo stesso. -->
+    <ApplicationIcon Condition="Exists('Assets/icon.ico')">Assets/icon.ico</ApplicationIcon>
   </PropertyGroup>
+  <ItemGroup>
+    <AvaloniaResource Include="Assets/icon.png" Condition="Exists('Assets/icon.png')" />
+  </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="11.3.*" />
     <PackageReference Include="Avalonia.Desktop" Version="11.3.*" />

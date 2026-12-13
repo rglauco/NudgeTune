@@ -2,6 +2,7 @@ using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Platform;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using NudgeTune.Core;
@@ -28,6 +29,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        try { Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://NudgeTune/Assets/icon.png"))); } catch { /* icona non presente: si usa quella di default */ }
         ApplyLanguage();
         engine = new PlayerEngine(new Dictionary<string, string> { ["vo"] = "libmpv" });
         Video.Engine = engine;
