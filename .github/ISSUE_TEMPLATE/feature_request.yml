@@ -1,0 +1,8 @@
+name: Feature request
+description: An idea to improve NudgeTune
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes: { label: "What would you like, and why?" }
+    validations: { required: true }

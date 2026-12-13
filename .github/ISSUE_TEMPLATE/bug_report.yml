@@ -1,0 +1,25 @@
+name: Bug report
+description: Something does not work
+labels: [bug]
+body:
+  - type: input
+    id: os
+    attributes: { label: Operating system, placeholder: "Windows 11 / Ubuntu 24.04 ..." }
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes: { label: NudgeTune version, placeholder: "v0.1.0" }
+    validations: { required: true }
+  - type: input
+    id: mpv
+    attributes: { label: libmpv source, placeholder: "shinchiro build 2025-..., apt libmpv2 ..." }
+  - type: textarea
+    id: what
+    attributes: { label: "What happened, and what did you expect?" }
+    validations: { required: true }
+  - type: textarea
+    id: log
+    attributes:
+      label: Log (optional)
+      description: Run with the environment variable `NUDGETUNE_MPVLOG=1` from a terminal and paste the output.
+      render: text
