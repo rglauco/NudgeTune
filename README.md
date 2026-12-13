@@ -1,49 +1,41 @@
-# PitchTune
+# NudgeTune
 
-Lettore audio/video (Windows e Linux) che corregge il diapason in tempo reale con granularità di 0,1 Hz.
-La modalità predefinita è il **varispeed** (solo ricampionamento, nessun artefatto); per cambiare la velocità senza toccare
-l'intonazione c'è la modalità **Rubber Band** (time-stretch di alta qualità).
+Play audio and video files with a **fine pitch correction (0.1 Hz steps)**, in real time.
 
-## Avvio
+You play along with a recording, but the piano on it is tuned to A4 = 442 Hz and yours to 440 Hz? Enter both values and NudgeTune shifts the recording by the difference (a few cents). By default it uses **varispeed** (like a slightly faster or slower tape): no processing artifacts, and the tempo changes by less than 0.5 %. An optional **Rubber Band** mode changes speed without changing pitch, e.g. to practise a fast passage.
 
-| | |
-|---|---|
-| Linux | serve `libmpv` (`sudo apt install libmpv2`); `dist/linux/PitchTune [file o cartella …]` |
-| Windows | copia `mpv-2.dll` (build di libmpv **con Rubber Band**) accanto a `PitchTune.exe` |
-| Esportazione e stima | l'esportazione richiede **ffmpeg** (nel PATH o accanto al programma); la stima del diapason no |
+Also: playlist, A–B loop, automatic estimate of the recording's pitch, export of the corrected file, per-file memory of the pitch you set. The interface is in English or Italian, following your system language.
 
-Pacchetti autonomi (senza .NET installato):
+## Install
+
+NudgeTune needs two helpers next to it (or on your `PATH`): **libmpv** for playback and **ffmpeg** (only for export).
+
+### Linux
 
 ```bash
-dotnet publish src/PitchTune.App -c Release -r linux-x64 --self-contained -o dist/linux
-dotnet publish src/PitchTune.App -c Release -r win-x64   --self-contained -o dist/windows
+sudo apt install libmpv2 ffmpeg      # Debian/Ubuntu; other distros: package "mpv-libs"/"libmpv" + "ffmpeg"
+./NudgeTune                          # from the unpacked release folder
 ```
 
-## Uso
+### Windows
 
-- **Diapason registrazione / mio strumento**: in Hz, passo 0,1. Cent e variazione di tempo sono sempre visibili. Il valore della
-  registrazione si ricorda per ogni file (chiave sul contenuto: vale anche se il file viene spostato o rinominato).
-- **Stima automatica**: analizza il brano e propone il diapason della registrazione; "Usa" lo applica. Se l'affidabilità è bassa
-  (poca musica intonata, strumenti non temperati) lo dice e non propone nulla.
-- **Velocità** (25–200 %): solo in modalità Rubber Band; l'intonazione resta corretta.
-- **Loop A–B**, **playlist** (file, cartelle, trascinamento, casuale/ripeti, `.m3u`), **Esporta copia corretta…** (mp3, m4a, flac, wav,
-  ogg, opus, mp4, mkv; per i video anche le immagini seguono la nuova velocità).
+1. Unpack the release zip anywhere.
+2. Download a libmpv build (for example the `mpv-dev-x86_64` archive from <https://github.com/shinchiro/mpv-winbuild-cmake/releases>), and copy `libmpv-2.dll` next to `NudgeTune.exe`, renamed **`mpv-2.dll`**. The build must include Rubber Band for the "free speed" mode.
+3. Download ffmpeg (<https://www.gyan.dev/ffmpeg/builds/>) and copy `ffmpeg.exe` next to `NudgeTune.exe`.
+4. Run `NudgeTune.exe`.
 
-| Tasto | Azione |
-|---|---|
-| ↑ / ↓ | diapason registrazione ±1 Hz (con Shift ±0,1 Hz) |
-| Backspace | audio originale (alterna con il valore impostato) |
-| Spazio | play / pausa |
-| ← / → | ±5 secondi |
-| − / + / 0 | velocità ∓/± 5 % (Shift 1 %) / 100 % |
-| A / B / L | imposta inizio loop / fine loop / annulla loop |
-| PagSu / PagGiù | brano precedente / successivo |
+## Use
 
-## Note tecniche
+Drag files or folders onto the window. Set the **recording pitch** and your **instrument pitch**; use ↑/↓ (±1 Hz) and Shift+↑/↓ (±0.1 Hz). `Space` play/pause, `←`/`→` ±5 s, `Backspace` original pitch, `A`/`B`/`L` loop. Language: `NUDGETUNE_LANG=en` or `it`.
 
-- Il motore è libmpv (render API OpenGL per il video). `speed` + `audio-pitch-correction=no` = varispeed; il filtro nativo
-  `rubberband` (motore finer / R3) per "Mantieni tempo" e per la velocità libera.
-- **Click**: i cambi live di `speed` sono continui finché restano entro ±1 % (≈ ±4,4 Hz su 440) del punto in cui mpv ha configurato
-  il ricampionatore; l'app lo prepara in apertura. Un singolo salto oltre quel margine ricostruisce il ricampionatore e lascia un
-  tick di circa −40 dBFS (vedi `PlayerEngine`). Passare tra varispeed e Rubber Band a metà brano fa click: farlo in pausa.
-- Test: `dotnet test` (richiede mpv e ffmpeg; i test sul suono live usano un sink virtuale PipeWire/PulseAudio e si saltano se manca).
+## Build from source
+
+```bash
+dotnet build            # .NET 8 SDK
+dotnet test             # needs mpv and ffmpeg installed
+dotnet publish src/NudgeTune.App -c Release -r linux-x64 --self-contained   # or win-x64
+```
+
+## License
+
+[AGPL-3.0-or-later](LICENSE). Third-party components are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
